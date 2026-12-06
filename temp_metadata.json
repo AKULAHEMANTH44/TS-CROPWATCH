@@ -1,0 +1,238 @@
+{
+ "currentVersion": 10.22,
+ "id": 0,
+ "name": "Full Cadastral",
+ "type": "Feature Layer",
+ "description": "",
+ "geometryType": "esriGeometryPolygon",
+ "copyrightText": "",
+ "parentLayer": null,
+ "subLayers": [],
+ "minScale": 0,
+ "maxScale": 0,
+ "drawingInfo": {
+  "renderer": {
+   "type": "simple",
+   "symbol": {
+    "type": "esriSFS",
+    "style": "esriSFSSolid",
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "outline": {
+     "type": "esriSLS",
+     "style": "esriSLSSolid",
+     "color": [
+      255,
+      0,
+      0,
+      255
+     ],
+     "width": 1
+    }
+   },
+   "label": "",
+   "description": ""
+  },
+  "transparency": 0,
+  "labelingInfo": null
+ },
+ "defaultVisibility": false,
+ "extent": {
+  "xmin": 77.2356095450001,
+  "ymin": 15.83634764500016,
+  "xmax": 81.32113324900013,
+  "ymax": 19.917992894000008,
+  "spatialReference": {
+   "wkid": 4326,
+   "latestWkid": 4326
+  }
+ },
+ "hasAttachments": false,
+ "htmlPopupType": "esriServerHTMLPopupTypeAsHTMLText",
+ "displayField": "V_Name",
+ "typeIdField": null,
+ "fields": [
+  {
+   "name": "OBJECTID_12",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID_12",
+   "domain": null
+  },
+  {
+   "name": "Shape",
+   "type": "esriFieldTypeGeometry",
+   "alias": "Shape",
+   "domain": null
+  },
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeInteger",
+   "alias": "OBJECTID",
+   "domain": null
+  },
+  {
+   "name": "Feature_Co",
+   "type": "esriFieldTypeString",
+   "alias": "Feature_Co",
+   "length": 50,
+   "domain": null
+  },
+  {
+   "name": "Descriptio",
+   "type": "esriFieldTypeString",
+   "alias": "Descriptio",
+   "length": 50,
+   "domain": null
+  },
+  {
+   "name": "Parcel_num",
+   "type": "esriFieldTypeString",
+   "alias": "Parcel_num",
+   "length": 50,
+   "domain": null
+  },
+  {
+   "name": "Remarks",
+   "type": "esriFieldTypeString",
+   "alias": "Remarks",
+   "length": 50,
+   "domain": null
+  },
+  {
+   "name": "V_Name",
+   "type": "esriFieldTypeString",
+   "alias": "V_Name",
+   "length": 50,
+   "domain": null
+  },
+  {
+   "name": "M_Name",
+   "type": "esriFieldTypeString",
+   "alias": "M_Name",
+   "length": 50,
+   "domain": null
+  },
+  {
+   "name": "D_Name",
+   "type": "esriFieldTypeString",
+   "alias": "D_Name",
+   "length": 50,
+   "domain": null
+  },
+  {
+   "name": "DMV_Code",
+   "type": "esriFieldTypeString",
+   "alias": "DMV_Code",
+   "length": 50,
+   "domain": null
+  },
+  {
+   "name": "Shape_Leng",
+   "type": "esriFieldTypeDouble",
+   "alias": "Shape_Leng",
+   "domain": null
+  },
+  {
+   "name": "OBJECTID_1",
+   "type": "esriFieldTypeInteger",
+   "alias": "OBJECTID_1",
+   "domain": null
+  },
+  {
+   "name": "SNo",
+   "type": "esriFieldTypeDouble",
+   "alias": "SNo",
+   "domain": null
+  },
+  {
+   "name": "New_District",
+   "type": "esriFieldTypeString",
+   "alias": "New_District",
+   "length": 255,
+   "domain": null
+  },
+  {
+   "name": "New_Revenue_Division",
+   "type": "esriFieldTypeString",
+   "alias": "New_Revenue_Division",
+   "length": 255,
+   "domain": null
+  },
+  {
+   "name": "New_Mandal",
+   "type": "esriFieldTypeString",
+   "alias": "New_Mandal",
+   "length": 255,
+   "domain": null
+  },
+  {
+   "name": "DMV_Code_91",
+   "type": "esriFieldTypeDouble",
+   "alias": "DMV_Code_91",
+   "domain": null
+  },
+  {
+   "name": "Census_Code_2011",
+   "type": "esriFieldTypeString",
+   "alias": "Census_Code_2011",
+   "length": 255,
+   "domain": null
+  },
+  {
+   "name": "New_Villagename",
+   "type": "esriFieldTypeString",
+   "alias": "New_Villagename",
+   "length": 255,
+   "domain": null
+  },
+  {
+   "name": "Classification_code",
+   "type": "esriFieldTypeString",
+   "alias": "Classification_code",
+   "length": 255,
+   "domain": null
+  },
+  {
+   "name": "dmvcode91",
+   "type": "esriFieldTypeString",
+   "alias": "dmvcode91",
+   "length": 50,
+   "domain": null
+  },
+  {
+   "name": "Shape_Length",
+   "type": "esriFieldTypeDouble",
+   "alias": "Shape_Length",
+   "domain": null
+  },
+  {
+   "name": "Shape_Area",
+   "type": "esriFieldTypeDouble",
+   "alias": "Shape_Area",
+   "domain": null
+  },
+  {
+   "name": "dmv_syno",
+   "type": "esriFieldTypeString",
+   "alias": "dmv_syno",
+   "length": 50,
+   "domain": null
+  }
+ ],
+ "relationships": [],
+ "canModifyLayer": false,
+ "canScaleSymbols": false,
+ "hasLabels": false,
+ "capabilities": "Map,Query,Data",
+ "maxRecordCount": 1000,
+ "supportsStatistics": true,
+ "supportsAdvancedQueries": true,
+ "hasM": true,
+ "supportedQueryFormats": "JSON, AMF",
+ "ownershipBasedAccessControlForFeatures": {"allowOthersToQuery": true},
+ "useStandardizedQueries": true
+}

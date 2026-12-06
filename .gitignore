@@ -1,0 +1,10 @@
+.env
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.tmp/
+data/parcels.geojson.backup
+*.py[cod]
+credentials/*.json
+!credentials/.gitkeep

@@ -1,0 +1,23 @@
+{
+  "report_title": "Administrative Hierarchy Discrepancy & Verification Report",
+  "generated_at": "2026-11-11T05:35:14.387518+00:00",
+  "source": "Telangana State Planning Department / LGD Audit (Baseline 2026)",
+  "current_counts": {
+    "districts": 33,
+    "mandals": 548,
+    "villages": 2356
+  },
+  "planning_department_benchmark": {
+    "districts": 33,
+    "mandals": 589,
+    "revenue_villages": 10891
+  },
+  "discrepancy_analysis": {
+    "districts_status": "100% Match (33 Districts)",
+    "mandals_status": "Missing 41 newly formed mandals (548 of 589 baseline)",
+    "villages_status": "Missing 8535 revenue villages (2,356 of 10,891 baseline)",
+    "artificial_village_placeholders_detected": 1025,
+    "genuine_revenue_villages_indexed": 1331
+  },
+  "recommendation": "Preserve existing working hierarchy for application stability while scheduling a complete batch sync against the official Ministry of Panchayati Raj State Code 36 LGD CSV export."
+}

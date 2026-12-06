@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TS-CropWatch | Telangana Agricultural Satellite Monitoring System</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    body { background-color: #f1f5f9; }
+    #map { height: calc(100vh - 84px); width: 100%; z-index: 1; }
+    @media (max-width: 1023px) {
+      #map { height: 50vh; }
+    }
+    .score-bare { background-color: #fee2e2; color: #991b1b; border-color: #f87171; }
+    .score-early { background-color: #fef9c3; color: #854d0e; border-color: #facc15; }
+    .score-healthy { background-color: #dcfce7; color: #166534; border-color: #4ade80; }
+    .score-dense { background-color: #d1fae5; color: #065f46; border-color: #34d399; }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 0.75rem;
+      box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+    }
+  </style>
+</head>
+<body class="font-sans text-slate-800 antialiased flex flex-col min-h-screen">
+
+  <!-- Header -->
+  <header class="bg-emerald-950 text-white px-6 py-4 flex flex-wrap items-center justify-between border-b border-emerald-800 shadow-md">
+    <div class="flex items-center space-x-3">
+      <div class="w-10 h-10 rounded-xl bg-emerald-800 flex items-center justify-center text-2xl shadow-inner">
+        🌾
+      </div>
+      <div>
+        <h1 class="text-xl md:text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+          TS-CropWatch
+          <span class="text-xs bg-emerald-700/80 text-emerald-100 font-semibold px-2.5 py-0.5 rounded-full border border-emerald-600">Telangana</span>
+        </h1>
+        <p class="text-xs md:text-sm text-emerald-300">Telangana Agricultural Satellite Monitoring System</p>
+      </div>
+    </div>
+
+    <div class="flex items-center space-x-2 mt-2 sm:mt-0">
+      <button id="btn-coverage" class="text-xs md:text-sm bg-emerald-900 hover:bg-emerald-800 border border-emerald-700 text-emerald-100 px-3.5 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5">
+        📊 Statewide Coverage
+      </button>
+      <span class="hidden md:inline-flex text-xs bg-emerald-900/60 text-emerald-200 border border-emerald-800 px-3 py-1.5 rounded-lg items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Sentinel-2 MSI
+      </span>
+    </div>
+  </header>
+
+  <!-- Main Application Layout -->
+  <main class="flex-1 lg:grid lg:grid-cols-12 relative overflow-hidden">
+    
+    <!-- Left Sidebar: Selection & Analytics -->
+    <aside class="lg:col-span-4 bg-white shadow-xl z-20 border-r border-slate-200 overflow-y-auto max-h-[calc(100vh-84px)] p-5 space-y-5">
+      
+      <!-- Administrative Parcel Selection -->
+      <section class="bg-slate-50 border border-slate-200 rounded-xl p-4 shadow-sm space-y-3.5">
+        <div class="border-b border-slate-200 pb-2">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
+            📍 Land Parcel Identification
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Select official administrative hierarchy down to your survey plot.</p>
+        </div>
+
+        <!-- 1. District -->
+        <div>
+          <label for="district" class="block text-xs font-semibold text-slate-700 mb-1">
+            District <span class="text-slate-400 font-normal">(All 33 Official Districts)</span>
+          </label>
+          <select id="district" class="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+            <option value="">Loading official districts...</option>
+          </select>
+        </div>
+
+        <!-- 2. Mandal -->
+        <div>
+          <label for="mandal" class="block text-xs font-semibold text-slate-700 mb-1">Mandal</label>
+          <select id="mandal" disabled class="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400">
+            <option value="">Choose District first</option>
+          </select>
+        </div>
+
+        <!-- 3. Revenue Village -->
+        <div>
+          <label for="village" class="block text-xs font-semibold text-slate-700 mb-1">Revenue Village</label>
+          <select id="village" disabled class="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400">
+            <option value="">Choose Mandal first</option>
+          </select>
+        </div>
+
+        <!-- 4. Survey Number -->
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label for="survey" class="block text-xs font-semibold text-slate-700">
+              Survey Number <span class="text-slate-400 font-normal">(e.g. 123, 123/2, 123/2A, 45/A)</span>
+            </label>
+            <span id="survey-count-badge" class="text-[10px] text-emerald-700 font-medium"></span>
+          </div>
+          <div class="relative">
+            <input id="survey" list="survey-suggestions" maxlength="50" placeholder="Type or select Survey Number" disabled
+              class="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 uppercase font-mono font-medium" />
+            <datalist id="survey-suggestions"></datalist>
+          </div>
+        </div>
+
+        <!-- Action Button -->
+        <button id="search-btn" disabled
+          class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 px-4 rounded-xl shadow transition duration-150 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+          <span>🔍 View My Land</span>
+        </button>
+
+        <!-- Dynamic Message / Alert -->
+        <div id="status-msg" class="text-xs p-3 rounded-lg hidden" role="status"></div>
+      </section>
+
+      <!-- Selected Parcel Metadata Card -->
+      <section id="parcel-card" class="hidden bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-emerald-950 uppercase tracking-wide">Official Parcel Record</span>
+          <span id="card-survey" class="text-xs font-mono font-bold bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded">--</span>
+        </div>
+        <div class="text-xs text-slate-600 leading-relaxed">
+          <p><span class="font-semibold text-slate-700">Hierarchy:</span> <span id="card-hierarchy">--</span></p>
+          <div class="grid grid-cols-3 gap-2 mt-2 pt-2 border-t border-emerald-200/60 text-center">
+            <div class="bg-white/80 p-2 rounded-lg border border-emerald-100">
+              <span class="block text-[10px] uppercase text-slate-500 font-semibold">Acres</span>
+              <span id="card-acres" class="font-bold text-emerald-900 text-sm">--</span>
+            </div>
+            <div class="bg-white/80 p-2 rounded-lg border border-emerald-100">
+              <span class="block text-[10px] uppercase text-slate-500 font-semibold">Hectares</span>
+              <span id="card-hectares" class="font-bold text-emerald-900 text-sm">--</span>
+            </div>
+            <div class="bg-white/80 p-2 rounded-lg border border-emerald-100">
+              <span class="block text-[10px] uppercase text-slate-500 font-semibold">Area (m²)</span>
+              <span id="card-sqm" class="font-bold text-emerald-900 text-sm">--</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Crop Health & NDVI Dashboard -->
+      <section id="health-card" class="hidden rounded-xl p-4 border shadow-sm space-y-3">
+        <div class="flex justify-between items-start">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider">Normalized NDVI Score</h3>
+            <p class="text-[11px] text-slate-500">Relative vegetation canopy vigour (0–100 score)</p>
+          </div>
+          <span id="health-category" class="text-xs font-semibold px-2 py-0.5 rounded-full border"></span>
+        </div>
+
+        <div class="flex items-baseline space-x-2">
+          <span id="health-score" class="text-4xl font-extrabold tracking-tight">--</span>
+          <span class="text-xs font-medium text-slate-500">/ 100</span>
+        </div>
+
+        <!-- Progress Gauge -->
+        <div class="w-full bg-slate-200/80 rounded-full h-2.5 overflow-hidden">
+          <div id="health-progress" class="bg-current h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+
+        <!-- Satellite Metrics -->
+        <div class="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-current/10">
+          <div>
+            <span class="text-slate-500 block text-[10px]">Mean NDVI</span>
+            <span id="metric-ndvi" class="font-bold">--</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block text-[10px]">Acquisition Date</span>
+            <span id="metric-date" class="font-bold">--</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block text-[10px]">Scene Cloud Cover</span>
+            <span id="metric-cloud" class="font-bold">--</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block text-[10px]">Satellite Sensor</span>
+            <span id="metric-sensor" class="font-bold">Sentinel-2 SR</span>
+          </div>
+        </div>
+
+        <div class="bg-white/80 rounded-lg p-2.5 text-[11px] leading-relaxed border border-current/20">
+          <p class="font-semibold text-slate-700">🌱 Farmer Interpretation Guide:</p>
+          <p id="health-guidance" class="text-slate-600 mt-0.5">Vegetation observation is calculated over your genuine land boundary.</p>
+        </div>
+
+        <p class="text-[10px] text-slate-400 italic">
+          Disclaimer: This normalized score indicates photosynthetic vigour and does not constitute a disease diagnosis or crop yield guarantee.
+        </p>
+      </section>
+
+      <!-- Historical Observation Timeline -->
+      <section id="history-section" class="hidden bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+            📅 Observation Timeline
+          </h3>
+          <span id="history-badge" class="text-[10px] bg-slate-100 px-2 py-0.5 rounded text-slate-600 font-medium">Recorded passes</span>
+        </div>
+        <div id="history-list" class="space-y-2 text-xs max-h-48 overflow-y-auto pr-1"></div>
+      </section>
+
+    </aside>
+
+    <!-- Right Section: Leaflet Map -->
+    <section class="lg:col-span-8 relative">
+      <div id="map" aria-label="Interactive Cadastral Satellite Map"></div>
+      
+      <!-- Map Layer Switcher Floating Pill -->
+      <div class="absolute top-4 right-4 z-[1000] bg-white/95 backdrop-blur shadow-lg border border-slate-200 rounded-xl p-2.5 text-xs space-y-1.5 max-w-xs">
+        <p class="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Satellite Display Layers</p>
+        <label class="flex items-center space-x-2 cursor-pointer">
+          <input type="checkbox" id="layer-boundary" checked class="accent-emerald-700 rounded" />
+          <span>Cadastral Boundary</span>
+        </label>
+        <label class="flex items-center space-x-2 cursor-pointer">
+          <input type="checkbox" id="layer-sentinel" checked class="accent-emerald-700 rounded" />
+          <span>Sentinel-2 True Colour</span>
+        </label>
+        <label class="flex items-center space-x-2 cursor-pointer">
+          <input type="checkbox" id="layer-ndvi" class="accent-emerald-700 rounded" />
+          <span>NDVI Vegetation Heatmap</span>
+        </label>
+      </div>
+
+      <!-- Map NDVI Legend Floating Pill -->
+      <div id="ndvi-legend" class="hidden absolute bottom-5 right-4 z-[1000] bg-white/95 backdrop-blur shadow-lg border border-slate-200 rounded-xl p-2.5 text-xs">
+        <p class="font-bold text-slate-700 text-[10px] uppercase mb-1">NDVI Canopy Scale</p>
+        <div class="flex items-center space-x-1">
+          <span class="w-4 h-3 bg-[#d73027] rounded-sm"></span>
+          <span class="w-4 h-3 bg-[#f46d43] rounded-sm"></span>
+          <span class="w-4 h-3 bg-[#fdae61] rounded-sm"></span>
+          <span class="w-4 h-3 bg-[#d9ef8b] rounded-sm"></span>
+          <span class="w-4 h-3 bg-[#66bd63] rounded-sm"></span>
+          <span class="w-4 h-3 bg-[#1a9850] rounded-sm"></span>
+        </div>
+        <div class="flex justify-between text-[9px] text-slate-500 mt-0.5">
+          <span>Bare Soil</span>
+          <span>Dense Foliage</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Statewide Coverage Dashboard Modal -->
+  <div id="modal-coverage" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="bg-emerald-950 text-white p-5 flex justify-between items-center">
+        <div>
+          <h3 class="text-lg font-bold">🌾 Statewide Data Coverage Dashboard</h3>
+          <p class="text-xs text-emerald-300">Authoritative Administrative & Cadastral Status across Telangana</p>
+        </div>
+        <button id="modal-close" class="text-emerald-200 hover:text-white text-2xl font-bold px-2">&times;</button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 text-sm">
+        <!-- Top Stats Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
+            <span class="block text-2xl font-bold text-emerald-900" id="cov-districts">33</span>
+            <span class="text-xs text-slate-500">Official Districts</span>
+            <span class="text-[10px] text-emerald-700 block mt-0.5 font-medium">100% LGD Match</span>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
+            <span class="block text-2xl font-bold text-emerald-900" id="cov-mandals">548</span>
+            <span class="text-xs text-slate-500">Mandals (Baseline)</span>
+            <span class="text-[10px] text-amber-700 block mt-0.5 font-medium">41 pending gazette sync</span>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
+            <span class="block text-2xl font-bold text-emerald-900" id="cov-villages">2,356</span>
+            <span class="text-xs text-slate-500">Revenue Villages</span>
+            <span class="text-[10px] text-slate-500 block mt-0.5 font-medium">Development baseline</span>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
+            <span class="block text-2xl font-bold text-slate-800" id="cov-parcels">0</span>
+            <span class="text-xs text-slate-500">Official Parcels</span>
+            <span class="text-[10px] text-amber-800 block mt-0.5 font-semibold">Awaiting TGRAC Transfer</span>
+          </div>
+        </div>
+
+        <!-- Strict Data Separation & Provenance Status Card -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs">
+          <h4 class="font-bold text-slate-800 uppercase tracking-wide text-[11px] flex items-center gap-1.5">
+            🛡️ Strict Data Provenance & Test Isolation Status
+          </h4>
+          <div class="grid md:grid-cols-2 gap-3 pt-1">
+            <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+              <span class="font-semibold text-emerald-900 block">Official Production Store (`data/parcels.geojson`)</span>
+              <p class="text-slate-600 mt-0.5">Verified Official Cadastral Parcels: <strong class="text-slate-800">0</strong>. No synthetic or approximate polygons are loaded. Statewide coverage is never claimed without official records.</p>
+            </div>
+            <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+              <span class="font-semibold text-indigo-900 block">Unit Test Fixtures (`tests/fixtures/`)</span>
+              <p class="text-slate-600 mt-0.5">Isolated Mock Polygons: <strong class="text-slate-800">5</strong>. Confined strictly to test harnesses. Completely blocked from production APIs and citizen searches.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900">
+          <p class="font-bold mb-0.5">⚠️ Cadastral Onboarding Notice & Gated Satellite Analysis:</p>
+          <p id="cov-notice">
+            Cadastral parcel boundaries are synchronized only from authorized Telangana government repositories (TGRAC & Bhu Bharati). 
+            Parcels currently awaiting digitized records will truthfully report unavailability. Approximate or imaginary land boundaries are never fabricated.
+            Parcel-specific Sentinel-2 NDVI analysis is strictly disabled until verified parcel polygons are imported.
+          </p>
+        </div>
+
+        <!-- Districts Coverage Table -->
+        <div>
+          <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wide mb-2">District Coverage Status</h4>
+          <div class="border border-slate-200 rounded-xl overflow-hidden max-h-60 overflow-y-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-100 text-slate-700 font-semibold sticky top-0">
+                <tr>
+                  <th class="p-2.5">District</th>
+                  <th class="p-2.5">LGD Code</th>
+                  <th class="p-2.5">Headquarters</th>
+                  <th class="p-2.5">Status</th>
+                  <th class="p-2.5 text-right">Verified Parcels</th>
+                </tr>
+              </thead>
+              <tbody id="cov-table-body" class="divide-y divide-slate-100 text-slate-600">
+                <tr><td colspan="5" class="p-3 text-center">Loading coverage details...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Application State ---
+    const appState = {
+      districts: [],
+      selectedDistrict: '',
+      selectedMandal: '',
+      selectedVillage: '',
+      currentParcel: null,
+      currentAnalysis: null,
+      map: null,
+      layers: {
+        boundary: null,
+        sentinel: null,
+        ndvi: null
+      }
+    };
+
+    const $ = id => document.getElementById(id);
+
+    // --- Map Initialization ---
+    function initMap() {
+      // Centered on Telangana (Lat 17.8748, Lon 79.1008)
+      appState.map = L.map('map', {
+        center: [17.8748, 79.1008],
+        zoom: 7,
+        zoomControl: true
+      });
+
+      // Base Satellite Imagery Layer (Esri World Imagery)
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri &mdash; Earthstar Geographics',
+        maxZoom: 19
+      }).addTo(appState.map);
+
+      // Layer checkbox listeners
+      $('layer-boundary').onchange = e => {
+        if (appState.layers.boundary) {
+          if (e.target.checked) appState.map.addLayer(appState.layers.boundary);
+          else appState.map.removeLayer(appState.layers.boundary);
+        }
+      };
+
+      $('layer-sentinel').onchange = e => {
+        if (appState.layers.sentinel) {
+          if (e.target.checked) appState.map.addLayer(appState.layers.sentinel);
+          else appState.map.removeLayer(appState.layers.sentinel);
+        }
+      };
+
+      $('layer-ndvi').onchange = e => {
+        if (appState.layers.ndvi) {
+          if (e.target.checked) {
+            appState.map.addLayer(appState.layers.ndvi);
+            $('ndvi-legend').classList.remove('hidden');
+          } else {
+            appState.map.removeLayer(appState.layers.ndvi);
+            $('ndvi-legend').classList.add('hidden');
+          }
+        }
+      };
+    }
+
+    // --- Message helper ---
+    function showStatus(text, type = 'info') {
+      const el = $('status-msg');
+      el.className = 'text-xs p-3 rounded-lg block font-medium ';
+      if (type === 'error') {
+        el.className += 'bg-red-50 text-red-700 border border-red-200';
+      } else if (type === 'success') {
+        el.className += 'bg-emerald-50 text-emerald-800 border border-emerald-200';
+      } else if (type === 'warning') {
+        el.className += 'bg-amber-50 text-amber-800 border border-amber-200';
+      } else {
+        el.className += 'bg-blue-50 text-blue-800 border border-blue-200';
+      }
+      el.textContent = text;
+    }
+
+    function clearStatus() {
+      $('status-msg').className = 'hidden';
+      $('status-msg').textContent = '';
+    }
+
+    // --- Data Loaders ---
+    async function loadDistricts() {
+      try {
+        const res = await fetch('/api/locations/districts');
+        const data = await res.json();
+        appState.districts = data.districts || [];
+
+        const sel = $('district');
+        sel.innerHTML = '<option value="">-- Choose District (33 Official) --</option>';
+        appState.districts.forEach(d => {
+          const opt = document.createElement('option');
+          opt.value = d.name;
+          opt.textContent = `${d.name} (${d.headquarters})`;
+          sel.appendChild(opt);
+        });
+      } catch (err) {
+        showStatus('Could not load Telangana district records.', 'error');
+      }
+    }
+
+    $('district').onchange = async () => {
+      const dist = $('district').value;
+      appState.selectedDistrict = dist;
+      
+      const mandalSel = $('mandal');
+      const villageSel = $('village');
+      const surveyInput = $('survey');
+      $('search-btn').disabled = true;
+
+      villageSel.innerHTML = '<option value="">Choose Mandal first</option>';
+      villageSel.disabled = true;
+      surveyInput.value = '';
+      surveyInput.disabled = true;
+      $('survey-suggestions').innerHTML = '';
+      $('survey-count-badge').textContent = '';
+
+      if (!dist) {
+        mandalSel.innerHTML = '<option value="">Choose District first</option>';
+        mandalSel.disabled = true;
+        return;
+      }
+
+      mandalSel.disabled = true;
+      mandalSel.innerHTML = '<option value="">Loading mandals...</option>';
+
+      try {
+        const res = await fetch(`/api/locations/mandals?district=${encodeURIComponent(dist)}`);
+        const data = await res.json();
+        mandalSel.innerHTML = `<option value="">-- Choose Mandal (${data.count} recognized) --</option>`;
+        (data.mandals || []).forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m.name;
+          opt.textContent = m.name;
+          mandalSel.appendChild(opt);
+        });
+        mandalSel.disabled = false;
+      } catch (err) {
+        showStatus('Failed to retrieve mandals for ' + dist, 'error');
+      }
+    };
+
+    $('mandal').onchange = async () => {
+      const dist = $('district').value;
+      const mandal = $('mandal').value;
+      appState.selectedMandal = mandal;
+
+      const villageSel = $('village');
+      const surveyInput = $('survey');
+      surveyInput.value = '';
+      surveyInput.disabled = true;
+      $('survey-suggestions').innerHTML = '';
+      $('survey-count-badge').textContent = '';
+      $('search-btn').disabled = true;
+
+      if (!mandal) {
+        villageSel.innerHTML = '<option value="">Choose Mandal first</option>';
+        villageSel.disabled = true;
+        return;
+      }
+
+      villageSel.disabled = true;
+      villageSel.innerHTML = '<option value="">Loading villages...</option>';
+
+      try {
+        const res = await fetch(`/api/locations/villages?district=${encodeURIComponent(dist)}&mandal=${encodeURIComponent(mandal)}`);
+        const data = await res.json();
+        villageSel.innerHTML = `<option value="">-- Choose Revenue Village (${data.count} recognized) --</option>`;
+        (data.villages || []).forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.name;
+          opt.textContent = v.name;
+          villageSel.appendChild(opt);
+        });
+        villageSel.disabled = false;
+      } catch (err) {
+        showStatus('Failed to retrieve revenue villages for ' + mandal, 'error');
+      }
+    };
+
+    $('village').onchange = async () => {
+      const dist = $('district').value;
+      const mandal = $('mandal').value;
+      const village = $('village').value;
+      appState.selectedVillage = village;
+
+      const surveyInput = $('survey');
+      const suggestions = $('survey-suggestions');
+      suggestions.innerHTML = '';
+
+      if (!village) {
+        surveyInput.value = '';
+        surveyInput.disabled = true;
+        $('search-btn').disabled = true;
+        $('survey-count-badge').textContent = '';
+        return;
+      }
+
+      surveyInput.disabled = false;
+      $('search-btn').disabled = false;
+
+      // Check available survey numbers for this village
+      try {
+        const res = await fetch(`/api/survey-numbers?district=${encodeURIComponent(dist)}&mandal=${encodeURIComponent(mandal)}&village=${encodeURIComponent(village)}`);
+        const data = await res.json();
+        if (data.survey_numbers && data.survey_numbers.length > 0) {
+          data.survey_numbers.forEach(sn => {
+            const opt = document.createElement('option');
+            opt.value = sn;
+            suggestions.appendChild(opt);
+          });
+          $('survey-count-badge').textContent = `${data.survey_numbers.length} verified plots available`;
+          surveyInput.placeholder = `Select e.g. ${data.survey_numbers[0]}`;
+        } else {
+          $('survey-count-badge').textContent = 'Awaiting cadastral sync';
+          surveyInput.placeholder = 'e.g. 123/2A';
+        }
+      } catch (err) {
+        $('survey-count-badge').textContent = '';
+      }
+    };
+
+    // --- Search & Parcel Identification ---
+    $('search-btn').onclick = async () => {
+      const query = {
+        district_name: $('district').value.trim(),
+        mandal_name: $('mandal').value.trim(),
+        village_name: $('village').value.trim(),
+        survey_number: $('survey').value.trim()
+      };
+
+      if (!query.district_name || !query.mandal_name || !query.village_name || !query.survey_number) {
+        showStatus('Please complete District, Mandal, Village and Survey Number.', 'warning');
+        return;
+      }
+
+      showStatus('Locating parcel and retrieving Sentinel-2 observations...', 'info');
+      $('search-btn').disabled = true;
+
+      try {
+        const res = await fetch('/api/get-crop-data', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(query)
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.detail || 'Failed to locate land parcel.');
+        }
+
+        renderParcelOnMap(data.parcel);
+        renderParcelMetadata(data.parcel);
+        renderAnalysis(data.analysis);
+        renderHistory(data.history);
+
+        showStatus('Parcel identified and latest Sentinel-2 observation loaded.', 'success');
+      } catch (err) {
+        const msgEl = $('status-msg');
+        msgEl.className = 'text-xs p-3.5 rounded-xl block font-medium bg-amber-50 text-amber-900 border border-amber-200 space-y-1';
+        msgEl.innerHTML = `
+          <p class="font-bold flex items-center gap-1.5">
+            <span>⚠️ Official Boundary Unavailable</span>
+          </p>
+          <p>${err.message}</p>
+          <p class="text-[10px] text-amber-800/80 pt-1 border-t border-amber-200/60 leading-normal">
+            Notice: Satellite NDVI analysis is strictly gated until an official cadastral boundary polygon is onboarded from TGRAC / Bhu Bharati. 
+            Approximate or imaginary boundaries are never generated.
+          </p>
+        `;
+        $('parcel-card').classList.add('hidden');
+        $('health-card').classList.add('hidden');
+        $('history-section').classList.add('hidden');
+        if (appState.layers.boundary) appState.map.removeLayer(appState.layers.boundary);
+        if (appState.layers.sentinel) appState.map.removeLayer(appState.layers.sentinel);
+        if (appState.layers.ndvi) appState.map.removeLayer(appState.layers.ndvi);
+      } finally {
+        $('search-btn').disabled = false;
+      }
+    };
+
+    // --- Rendering Functions ---
+    function renderParcelOnMap(feature) {
+      if (appState.layers.boundary) appState.map.removeLayer(appState.layers.boundary);
+      if (appState.layers.sentinel) appState.map.removeLayer(appState.layers.sentinel);
+      if (appState.layers.ndvi) appState.map.removeLayer(appState.layers.ndvi);
+
+      // Add Cadastral Boundary Layer
+      appState.layers.boundary = L.geoJSON(feature, {
+        style: {
+          color: '#10b981',
+          weight: 3,
+          fillColor: '#10b981',
+          fillOpacity: 0.15
+        }
+      }).addTo(appState.map);
+
+      const p = feature.properties;
+      appState.layers.boundary.bindPopup(`
+        <div class="p-1 text-slate-800">
+          <p class="font-bold text-sm text-emerald-900">Survey No. ${p.survey_number}</p>
+          <p class="text-xs text-slate-600">${p.village_name}, ${p.mandal_name}, ${p.district_name}</p>
+          <div class="mt-2 text-xs border-t pt-1">
+            <span class="font-semibold">Area:</span> ${p.area_acres || '--'} Acres (${p.area_hectares || '--'} Ha)
+          </div>
+        </div>
+      `);
+
+      const bounds = appState.layers.boundary.getBounds();
+      if (bounds.isValid()) {
+        appState.map.flyToBounds(bounds, { maxZoom: 17, padding: [40, 40], duration: 1.2 });
+      }
+    }
+
+    function renderParcelMetadata(feature) {
+      const p = feature.properties;
+      $('card-survey').textContent = 'Sy. ' + p.survey_number;
+      $('card-hierarchy').textContent = `${p.village_name}, ${p.mandal_name}, ${p.district_name}`;
+      $('card-acres').textContent = p.area_acres ? p.area_acres + ' ac' : '--';
+      $('card-hectares').textContent = p.area_hectares ? p.area_hectares + ' ha' : '--';
+      $('card-sqm').textContent = p.area_sqm ? Number(p.area_sqm).toLocaleString() : '--';
+      $('parcel-card').classList.remove('hidden');
+    }
+
+    function renderAnalysis(analysis) {
+      const card = $('health-card');
+      if (!analysis || !analysis.available) {
+        card.className = 'rounded-xl p-4 border bg-amber-50 border-amber-200 text-amber-900 block space-y-2';
+        card.innerHTML = `
+          <div class="flex items-center gap-1.5 font-bold text-xs uppercase tracking-wide">
+            <span>🛰️ Satellite Observation Status</span>
+          </div>
+          <p class="text-xs leading-relaxed">${analysis ? analysis.reason : 'Observation unavailable.'}</p>
+          <p class="text-[10px] text-amber-800/80">Sentinel-2 constellation revisits every ~5 days under nominal conditions. Cloudy days or scenes awaiting processing are filtered automatically.</p>
+        `;
+        return;
+      }
+
+      card.className = `rounded-xl p-4 border shadow-sm space-y-3 score-${analysis.category.key}`;
+      $('health-score').textContent = analysis.score;
+      $('health-category').textContent = analysis.category.label;
+      $('health-progress').style.width = analysis.score + '%';
+
+      $('metric-ndvi').textContent = analysis.mean_ndvi;
+      $('metric-date').textContent = analysis.acquisition_date;
+      $('metric-cloud').textContent = analysis.cloud_percentage + '%';
+      $('metric-sensor').textContent = analysis.satellite || 'Sentinel-2 MSI';
+
+      let guidance = 'Healthy canopy coverage detected over parcel.';
+      if (analysis.score <= 20) guidance = 'Sparse or bare ground detected. Typical of post-plowing, recent sowing, or dry fallow.';
+      else if (analysis.score <= 45) guidance = 'Early crop emergence or moderate canopy cover detected.';
+      else if (analysis.score >= 75) guidance = 'Vigorous crop canopy with dense chlorophyll density detected.';
+      $('health-guidance').textContent = guidance;
+
+      // Add satellite tile layers if available
+      if (analysis.true_color_tile_url) {
+        appState.layers.sentinel = L.tileLayer(analysis.true_color_tile_url, { maxZoom: 19 });
+        if ($('layer-sentinel').checked) appState.layers.sentinel.addTo(appState.map);
+      }
+
+      if (analysis.ndvi_tile_url) {
+        appState.layers.ndvi = L.tileLayer(analysis.ndvi_tile_url, { maxZoom: 19 });
+        if ($('layer-ndvi').checked) {
+          appState.layers.ndvi.addTo(appState.map);
+          $('ndvi-legend').classList.remove('hidden');
+        }
+      }
+
+      card.classList.remove('hidden');
+    }
+
+    function renderHistory(history) {
+      const container = $('history-list');
+      const section = $('history-section');
+      if (!history || history.length === 0) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      container.innerHTML = '';
+      history.forEach(obs => {
+        const item = document.createElement('div');
+        item.className = 'flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-200';
+        item.innerHTML = `
+          <div>
+            <span class="font-bold text-slate-800">${obs.observation_date}</span>
+            <span class="text-[10px] text-slate-500 block">Cloud: ${obs.cloud_percentage}%</span>
+          </div>
+          <div class="text-right">
+            <span class="font-bold text-emerald-800">${obs.score}/100</span>
+            <span class="text-[10px] text-slate-500 block">NDVI ${obs.mean_ndvi}</span>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+      section.classList.remove('hidden');
+    }
+
+    // --- Statewide Coverage Dashboard Modal Handlers ---
+    $('btn-coverage').onclick = async () => {
+      $('modal-coverage').classList.remove('hidden');
+      try {
+        const res = await fetch('/api/data-coverage');
+        const data = await res.json();
+        $('cov-districts').textContent = data.total_districts;
+        $('cov-mandals').textContent = data.total_mandals;
+        $('cov-villages').textContent = data.total_villages;
+        $('cov-parcels').textContent = data.verified_cadastral_parcels;
+        $('cov-notice').textContent = data.data_onboarding_notice;
+
+        const tbody = $('cov-table-body');
+        tbody.innerHTML = '';
+        (data.districts || []).forEach(d => {
+          const tr = document.createElement('tr');
+          const isPartial = d.status === 'partial';
+          tr.innerHTML = `
+            <td class="p-2.5 font-medium text-slate-800">${d.name}</td>
+            <td class="p-2.5 font-mono text-[11px]">${d.lgd_code}</td>
+            <td class="p-2.5">${d.headquarters}</td>
+            <td class="p-2.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${isPartial ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">
+                ${isPartial ? 'Verified Parcels Available' : 'Awaiting Digitization'}
+              </span>
+            </td>
+            <td class="p-2.5 text-right font-mono font-bold ${isPartial ? 'text-emerald-700' : 'text-slate-400'}">${d.verified_parcels}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        $('cov-notice').textContent = 'Could not load coverage statistics.';
+      }
+    };
+
+    $('modal-close').onclick = () => {
+      $('modal-coverage').classList.add('hidden');
+    };
+
+    // Close modal on outside click
+    $('modal-coverage').onclick = e => {
+      if (e.target === $('modal-coverage')) $('modal-coverage').classList.add('hidden');
+    };
+
+    // --- Onload initialization ---
+    window.addEventListener('DOMContentLoaded', () => {
+      initMap();
+      loadDistricts();
+    });
+  </script>
+</body>
+</html>
