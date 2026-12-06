@@ -1,0 +1,5 @@
+{
+  "name": "TS-CropWatch",
+  "description": "Telangana Agricultural Satellite Monitoring System for land parcel identification and Sentinel-2 NDVI analysis.",
+  "capabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
